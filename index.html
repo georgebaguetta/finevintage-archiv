@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fine Vintage: архив товаров</title>
+<style>
+:root{--bg:#f4f3ef;--card:#fff;--ink:#26302c;--mute:#5f6b65;--line:#d6d8d0;--acc:#1f5a48;--accink:#fff;--ph:#e4e5de}
+@media(prefers-color-scheme:dark){:root{--bg:#171c1a;--card:#212826;--ink:#e9ece8;--mute:#a3aea8;--line:#39423e;--acc:#8fcdb6;--accink:#10201a;--ph:#2b3330}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{padding:28px 24px 8px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font:400 32px/1.15 Georgia,"Times New Roman",serif;margin:0}
+.top p{margin:4px 0 0;color:var(--mute)}
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar input{flex:1 1 220px;min-width:0}
+.bar select{flex:0 1 240px;min-width:0}
+.bar input,.bar select{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+#count{color:var(--mute);font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border:1px solid var(--acc);border-radius:6px;background:var(--acc);color:var(--accink);text-decoration:none;text-align:center}
+.btn.ghost{background:transparent;color:var(--acc)}
+.btn[disabled]{opacity:.65;cursor:progress}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:20px;padding:20px 24px 60px}
+.card{background:var(--card);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.pic{border:0;padding:0;background:var(--ph);display:block;width:100%;aspect-ratio:4/5;overflow:hidden}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.card h2{font-size:16px;line-height:1.35;margin:12px 14px 4px;font-weight:600;overflow-wrap:anywhere}
+.meta{margin:0 14px 14px;color:var(--mute);font-size:14px}
+.card .btn{margin:auto 14px 14px}
+#more{display:block;margin:0 auto 60px}
+#more[hidden]{display:none}
+.empty{grid-column:1/-1;color:var(--mute)}
+dialog{width:min(1000px,100vw - 24px);max-height:calc(100dvh - 24px);border:0;border-radius:10px;padding:0;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.6)}
+.dh{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:12px;align-items:start;justify-content:space-between}
+.dh h2{margin:0;font:400 24px/1.25 Georgia,serif;overflow-wrap:anywhere}
+.db{padding:16px 20px 24px}
+.db .txt{white-space:pre-line;max-width:65ch;margin:0 0 18px}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;margin-top:18px}
+.pics img{width:100%;display:block;border-radius:4px;background:var(--ph)}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;max-width:calc(100vw - 32px)}
+#msg:empty{display:none}
+@media(max-width:600px){.bar{position:static}.top{padding:20px 16px 8px}.bar{padding:10px 16px}main{padding:16px;gap:14px}h1{font-size:27px}}
+</style>
+</head>
+<body>
+<header class="top">
+<div><h1>Fine Vintage: архив товаров</h1><p id="sum">Загружаю каталог…</p></div>
+<a class="btn ghost" id="all" href="https://github.com/georgebaguetta/finevintage-archiv/releases/latest/download/finevintage-archiv-vse-foto.zip">Скачать все фото сразу (ZIP, 420 МБ)</a>
+</header>
+<div class="bar">
+<input id="q" type="search" placeholder="Название, код или описание" aria-label="Поиск по товарам">
+<select id="c" aria-label="Категория"><option value="">Все категории</option></select>
+<span id="count" aria-live="polite"></span>
+</div>
+<main id="list"></main>
+<button class="btn ghost" id="more" hidden>Показать ещё</button>
+<dialog id="dlg" aria-labelledby="dt"><div class="dh"><h2 id="dt"></h2><button class="btn ghost" id="x">Закрыть</button></div><div class="db"><p class="meta" id="dm" style="margin:0 0 12px"></p><p class="txt" id="dx"></p><button class="btn" id="dz"></button><div class="pics" id="dp"></div></div></dialog>
+<div id="msg" role="status"></div>
+<script>
+const $=i=>document.getElementById(i),STEP=60;let all=[],hits=[],shown=0,cur=null;
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const thumb=(p,f)=>`nahled/${p.id}/${f.split('.')[0]}.webp`;
+const meta=p=>[p.k||'без кода',p.p?p.p+' Kč':'',p.c].filter(Boolean).join(' · ');
+const label=p=>p.f.length?`Скачать все фото (${p.f.length})`:'Фото нет';
+function card(p){const a=el('article','card'),b=el('button','pic'),i=el('img');b.type='button';b.setAttribute('aria-label','Открыть: '+p.n);i.loading='lazy';i.alt='';if(p.f[0]){i.src=thumb(p,p.f[0]);b.append(i)}b.onclick=()=>open_(p);
+const z=el('button','btn',label(p));z.type='button';z.disabled=!p.f.length;z.onclick=()=>zip(p,z);a.append(b,el('h2','',p.n),el('p','meta',meta(p)),z);return a}
+function more(){const f=document.createDocumentFragment();hits.slice(shown,shown+STEP).forEach(p=>f.append(card(p)));shown=Math.min(shown+STEP,hits.length);$('list').append(f);$('more').hidden=shown>=hits.length}
+function run(){const w=norm($('q').value).split(/\s+/).filter(Boolean),c=$('c').value;hits=all.filter(p=>(!c||p.c===c||p.a.includes(c))&&w.every(x=>p.s.includes(x)));shown=0;$('list').replaceChildren();$('count').textContent='Товаров: '+hits.length;if(!hits.length)$('list').append(el('p','empty','Ничего не нашлось. Попробуй другое слово или категорию.'));more()}
+function open_(p){cur=p;$('dt').textContent=p.n;$('dm').textContent=meta(p);$('dx').textContent=p.t||'Описания пока нет.';$('dz').textContent=label(p);$('dz').disabled=!p.f.length;$('dp').replaceChildren(...p.f.map((f,n)=>{const a=el('a'),i=el('img');a.href=`foto/${p.id}/${f}`;a.target='_blank';i.src=thumb(p,f);i.alt=`${p.n}, фото ${n+1}`;i.loading='lazy';a.append(i);return a}));$('dlg').showModal();$('dlg').scrollTop=0}
+const T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+// Photos are already compressed, so the archive only stores them.
+function makeZip(files){const parts=[],dir=[];let off=0;const d=new Date(),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(),tm=(d.getHours()<<11)|(d.getMinutes()<<5);
+for(const{name,data}of files){const n=new TextEncoder().encode(name),c=crc(data);const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,c,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,n.length,true);parts.push(h.buffer,n,data);
+const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(12,tm,true);e.setUint16(14,dt,true);e.setUint32(16,c,true);e.setUint32(20,data.length,true);e.setUint32(24,data.length,true);e.setUint16(28,n.length,true);e.setUint32(42,off,true);dir.push(e.buffer,n);off+=30+n.length+data.length}
+const size=dir.reduce((s,x)=>s+(x.byteLength??x.length),0),z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,size,true);z.setUint32(16,off,true);return new Blob([...parts,...dir,z.buffer],{type:'application/zip'})}
+async function zip(p,b){b.disabled=true;$('msg').textContent='';let n=0;b.textContent=`Готовлю 0 из ${p.f.length}…`;try{
+const files=await Promise.all(p.f.map(async f=>{const r=await fetch(`foto/${p.id}/${f}`);if(!r.ok)throw Error(r.status);const data=new Uint8Array(await r.arrayBuffer());b.textContent=`Готовлю ${++n} из ${p.f.length}…`;return{name:f,data}}));
+if(p.t)files.push({name:'popis.txt',data:new TextEncoder().encode(p.n+'\n'+meta(p)+'\n\n'+p.t+'\n')});
+const a=el('a');a.href=URL.createObjectURL(makeZip(files));a.download=((p.k?p.k+' ':'')+p.n).replace(/[\/\\:*?"<>|]/g,' ').replace(/\s+/g,' ').slice(0,90).trim()+'.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}catch(e){$('msg').textContent='Не получилось скачать фото. Проверь интернет и нажми ещё раз.';setTimeout(()=>$('msg').textContent='',6000)}finally{b.textContent=label(p);b.disabled=false}}
+$('dz').onclick=()=>zip(cur,$('dz'));$('x').onclick=()=>$('dlg').close();$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};$('more').onclick=more;$('q').oninput=run;$('c').onchange=run;
+fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{all=d;d.forEach(p=>p.s=norm([p.n,p.k,p.c,p.t].join(' ')));
+$('sum').textContent=`Снятые с продажи товары: ${d.length}, фотографий: ${d.reduce((s,p)=>s+p.f.length,0)}`;
+const m={};d.forEach(p=>[p.c,...p.a].forEach(c=>m[c]=(m[c]||0)+1));Object.keys(m).sort((a,b)=>a.localeCompare(b,'cs')).forEach(c=>{const o=el('option','',`${c} (${m[c]})`);o.value=c;$('c').append(o)});run()}).catch(()=>$('sum').textContent='Каталог не загрузился. Обнови страницу.');
+</script>
+</body>
+</html>
